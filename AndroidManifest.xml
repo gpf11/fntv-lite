@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.fntv.lite" android:versionCode="2" android:versionName="1.0.1">
+
+    <uses-sdk android:minSdkVersion="18" android:targetSdkVersion="18" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <application android:label="@string/app_name" android:icon="@drawable/ic_launcher"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:allowBackup="false">
+        <activity android:name="com.fntv.lite.HomeActivity" android:screenOrientation="landscape" android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name="com.fntv.lite.LoginActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.AccountActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.ScanLoginActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.DetailActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.SearchActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.LibActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.PlayerActivity" android:exported="false" android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name="com.fntv.lite.LiveActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="com.fntv.lite.LivePlayerActivity" android:exported="false" android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    </application>
+</manifest>
