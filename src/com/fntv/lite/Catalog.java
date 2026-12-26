@@ -52,6 +52,13 @@ public class Catalog {
         if (sg.length() > 0 && ag.length() > 0) SEASON_TO_SERIES.put(sg, ag);
     }
 
+    /** 详情页按 guid 向上查到 Series 后回填，后续爆款列表可复用（不猜标题）。 */
+    public static void linkSeasonSeries(String seasonGuid, String seriesGuid) {
+        if (seasonGuid == null || seasonGuid.length() == 0) return;
+        if (seriesGuid == null || seriesGuid.length() == 0 || seriesGuid.equals(seasonGuid)) return;
+        SEASON_TO_SERIES.put(seasonGuid, seriesGuid);
+    }
+
     private static final java.util.regex.Pattern SEASON_EN = java.util.regex.Pattern.compile("(?i)^season\\s*\\d+$");
     private static final java.util.regex.Pattern SEASON_ZH = java.util.regex.Pattern.compile("^第\\s*\\d+\\s*季$");
 
@@ -92,6 +99,7 @@ public class Catalog {
                 row.durationSec = optJSONObject.optInt("duration", 0);
                 row.watched = true;
                 row.sub = "";
+                row.seasonGuid = optJSONObject.optString("parent_guid");
                 int optInt = optJSONObject.optInt("season_number", 0);
                 int optInt2 = optJSONObject.optInt("episode_number", 0);
                 if (optInt > 0 || optInt2 > 0) {
@@ -131,6 +139,10 @@ public class Catalog {
             String pg = o.optString("parent_guid");
             if (pg.length() > 0) row.seasonGuid = pg;
             row.kind = o.optString("type");
+            if ("Episode".equals(row.kind)) {
+                // 分集 poster 是 16:9 剧照，不能进竖卡；清空后走 PosterStore（季/剧竖海报）或首字占位
+                row.poster = null;
+            }
             int se = o.optInt("episode_number", 0);
             if (se > 0) row.sub = "第 " + se + " 集";
             arrayList.add(row);
@@ -178,6 +190,12 @@ public class Catalog {
             Row row = map.get(key);
             if (row != null) {
                 row.episodes++;
+                if ("Episode".equals(type) && (row.seasonGuid == null || row.seasonGuid.length() == 0)) {
+                    row.seasonGuid = o.optString("parent_guid");
+                }
+                if ("TV".equals(type) && (row.tvGuid == null || row.tvGuid.length() == 0)) {
+                    row.tvGuid = o.optString("guid");
+                }
                 String better = posterFor(o, type, isSeries, row);
                 if (better != null && better.length() > 0) row.poster = better;
                 continue;
@@ -218,6 +236,7 @@ public class Catalog {
             return null;
         }
         String p = PosterStore.seasonPoster(row.seasonGuid);
+        if (p == null && row.tvGuid != null && row.tvGuid.length() > 0) p = PosterStore.seriesPoster(row.tvGuid);
         if (p == null && "TV".equals(type) && self.length() > 0 && PosterStore.portrait(w, h)) {
             row.ratio = ratio;
             return self;

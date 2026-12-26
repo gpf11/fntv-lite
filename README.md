@@ -57,7 +57,7 @@ FnTV Lite 是飞牛影视（fnOS）的第三方电视客户端，面向 Android 
 
 ### 📡 电视直播
 
-自动带入服务器 LiveChannel（IPTV / migu 等）和 M3U 直播源；「来源 + 自带分组」两级切换；每行 5 张方形频道卡；焦点悬停**静音预览**；频道列表、线路切换、底栏台标。
+自动带入你在自己飞牛服务器上配好的直播源（LiveChannel）和 M3U 直播源；「来源 + 自带分组」两级切换；每行 5 张方形频道卡；焦点悬停**静音预览**；频道列表、线路切换、底栏台标。
 
 ![电视直播](screenshots/05-live.png)
 
@@ -83,8 +83,8 @@ FnTV Lite 是飞牛影视（fnOS）的第三方电视客户端，面向 Android 
 
 ## 下载安装
 
-1. 下载 [`fntv-lite-1.0.1.apk`](https://github.com/gpf11/fntv-lite/releases/download/v1.0.1/fntv-lite-1.0.1.apk)（[Releases](https://github.com/gpf11/fntv-lite/releases/latest) 页 / 仓库 [`apk/`](apk/fntv-lite-1.0.1.apk) 目录均有）
-2. 通过 U 盘 / 电视文件管理安装，或执行 `adb install fntv-lite-1.0.1.apk`
+1. 下载 [`fntv-lite-1.0.2.apk`](https://github.com/gpf11/fntv-lite/releases/download/v1.0.2/fntv-lite-1.0.2.apk)（[Releases](https://github.com/gpf11/fntv-lite/releases/latest) 页 / 仓库 [`apk/`](apk/fntv-lite-1.0.2.apk) 目录均有）
+2. 通过 U 盘 / 电视文件管理安装，或执行 `adb install fntv-lite-1.0.2.apk`
 3. 在电视桌面打开「飞牛TV Lite」
 
 > [!IMPORTANT]
@@ -119,7 +119,7 @@ FnTV Lite 是飞牛影视（fnOS）的第三方电视客户端，面向 Android 
 
 ## 电视直播使用说明
 
-- **服务器直播源**：在飞牛影视「媒体库 → 新增 → 电视直播」里配好 IPTV / migu 等源，本应用自动带入频道、分组、台标
+- **服务器直播源**：在飞牛影视「媒体库 → 新增 → 电视直播」里配好你自己的直播源（源由你自行在服务器端配置，应用不自带任何频道）；本应用自动带入频道、分组、台标
 - **M3U 直播源**：直播页按「菜单」键可填 M3U 地址或本地路径（`/sdcard/fntv-live.m3u`）；留空时若 `/sdcard/fntv-live.m3u` 存在则优先用它，否则用服务器直播源
 - 直播页：左右移动焦点即切换「来源 / 自带分组」标签，上下在标签行与频道网格间移动；焦点停在频道卡片上会**静音预览**该频道，按「确定」进入全屏播放
 - 播放页：上下键换台，「确定」呼出频道列表，「菜单」切换线路，「返回」收起

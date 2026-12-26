@@ -232,7 +232,7 @@ public class HomeActivity extends Activity {
     // ---------------- 数据 ----------------
 
     /** 缓存格式版本：渲染逻辑一变就加一，旧缓存自动作废，避免「先用旧数据画一遍再刷新」。 */
-    private static final String CACHE_VER = "V6";
+    private static final String CACHE_VER = "V7";
 
     private void load() {
         List<Section> cached = readCache();

@@ -239,6 +239,18 @@ public class ImageLoader {
     }
 
     private static Bitmap decode(File f, int w) {
+        // 2026-12-26 实测（debuggerd 堆栈）：两台解码线程同时进 SkJPEGImageDecoder::onDecode
+        // 会在 MsOS_LockMutex 死锁（pool-1-thread-1/2 永远停在 libskia.so）。
+        // 一旦死锁，图片线程池 2 个线程全废：之后所有海报/台标都不再加载。
+        // 4.3 的 Skia JPEG 解码不可并发，这里全局串行。
+        synchronized (DECODE_LOCK) {
+            return decodeLocked(f, w);
+        }
+    }
+
+    private static final Object DECODE_LOCK = new Object();
+
+    private static Bitmap decodeLocked(File f, int w) {
         String path = f.getAbsolutePath();
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;

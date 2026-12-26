@@ -109,6 +109,7 @@ public class DetailActivity extends Activity {
             public void run() {
                 JSONObject item = null;
                 JSONArray eps = null, sea = null;
+                JSONObject art = null;   // 详情页竖海报 + 背景：只用 Series/Season（飞牛刮削），不用 Episode 剧照
                 String err = null;
                 try {
                     Throwable itemErr = null;
@@ -146,17 +147,64 @@ public class DetailActivity extends Activity {
                     }
                     if ("Episode".equals(type)) {
                         String seasonG = item.optString("parent_guid");
-                        if (seasonG.length() == 0) seasonG = item.optString("ancestor_guid");
-                        String seriesG = Catalog.seriesOf(seasonG);
-                        eps = safeEps(seasonG);
-                        if (eps == null || eps.length() == 0) {
-                            eps = safeEps(seriesG);
+                        eps = seasonG.length() > 0 ? safeEps(seasonG) : null;
+                        // 飞牛：Episode --parent_guid--> Season --parent_guid--> Series
+                        JSONObject seasonItem = safeItem(seasonG);
+                        if (seasonItem != null) PosterStore.remember(seasonItem);
+                        String seriesG = seasonItem == null ? "" : seasonItem.optString("parent_guid");
+                        String cachedSeries = Catalog.seriesOf(seasonG);
+                        if (seriesG.length() == 0 && !cachedSeries.equals(seasonG)) seriesG = cachedSeries;
+                        if (seriesG.length() == 0) seriesG = seasonG;
+                        Catalog.linkSeasonSeries(seasonG, seriesG);
+                        if (!seriesG.equals(seasonG)) sea = safeSeasons(seriesG);
+                        if (eps == null || eps.length() == 0) eps = safeEps(seriesG);
+
+                        JSONObject seriesItem = seriesG.equals(seasonG) ? null : safeItem(seriesG);
+                        if (seriesItem != null) PosterStore.remember(seriesItem);
+                        art = artOf(null);
+                        String artPoster = "";
+                        int artW = 0, artH = 0;
+                        if (seriesItem != null) {
+                            artPoster = seriesItem.optString("posters");
+                            if (artPoster.length() == 0) artPoster = seriesItem.optString("poster");
+                            artW = seriesItem.optInt("poster_width", 0);
+                            artH = seriesItem.optInt("poster_height", 0);
+                            if (art != null) art.put("backdrop", seriesItem.optString("backdrops"));
                         }
-                        if (eps == null || eps.length() == 0) eps = safeEps(guid);
-                        sea = safeSeasons(seriesG);
+                        if (artPoster.length() == 0 && seasonItem != null) {
+                            artPoster = seasonItem.optString("posters");
+                            if (artPoster.length() == 0) artPoster = seasonItem.optString("poster");
+                            artW = seasonItem.optInt("poster_width", 0);
+                            artH = seasonItem.optInt("poster_height", 0);
+                        }
+                        // 绝不回退 Episode 自己的 16:9 剧照当竖版海报/背景
+                        if (art != null) {
+                            art.put("poster", artPoster);
+                            art.put("pw", artW);
+                            art.put("ph", artH);
+                        }
                     } else if ("TV".equals(type)) {
                         eps = safeEps(guid);
                         sea = safeSeasons(guid);
+                        art = artOf(item);
+                    } else if ("Season".equals(type)) {
+                        JSONObject seasonSelf = safeItem(guid);
+                        if (seasonSelf != null) PosterStore.remember(seasonSelf);
+                        String sg = seasonSelf == null ? "" : seasonSelf.optString("parent_guid");
+                        if (sg.length() == 0) {
+                            String cached = Catalog.seriesOf(guid);
+                            if (!cached.equals(guid)) sg = cached;
+                        }
+                        Catalog.linkSeasonSeries(guid, sg);
+                        JSONObject seriesItem = safeItem(sg);
+                        if (seriesItem != null) {
+                            PosterStore.remember(seriesItem);
+                            art = artOf(seriesItem);
+                            sea = safeSeasons(sg);
+                        } else {
+                            art = artOf(seasonSelf != null ? seasonSelf : item);
+                        }
+                        eps = safeEps(guid);
                     } else if (item == null) {
                         sea = safeSeasons(guid);
                         eps = safeEps(guid);
@@ -180,8 +228,12 @@ public class DetailActivity extends Activity {
                                 }
                             }
                         }
+                        art = artOf(item);
                     } else if (!"Movie".equals(type)) {
                         eps = safeEps(guid);
+                        art = artOf(item);
+                    } else {
+                        art = artOf(item);
                     }
                 } catch (Throwable t) {
                     err = t.toString();
@@ -189,6 +241,7 @@ public class DetailActivity extends Activity {
                 final JSONObject fi = item;
                 final JSONArray fe = eps, fs = sea;
                 final String ferr = err;
+                final JSONObject fart = art;
                 try {
                     String t2 = fi == null ? "null" : fi.optString("type");
                     Object po = fi == null ? null : fi.opt("posters");
@@ -199,7 +252,7 @@ public class DetailActivity extends Activity {
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        render(bg, fi, fs, fe, ferr);
+                        render(bg, fi, fs, fe, ferr, fart);
                     }
                 });
             }
@@ -336,7 +389,38 @@ public class DetailActivity extends Activity {
         }
     }
 
-    private void render(final ImageView bg, JSONObject item, JSONArray sea, JSONArray eps, String err) {
+    private JSONObject safeItem(String g) {
+        if (g == null || g.length() == 0) return null;
+        try {
+            return Api.item(g);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 把一条 item 的竖海报 + 背景摘出来（Episode 不允许走这里）。 */
+    private static JSONObject artOf(JSONObject o) {
+        JSONObject a = new JSONObject();
+        try {
+            if (o == null) {
+                a.put("poster", "");
+                a.put("backdrop", "");
+                return a;
+            }
+            String p = o.optString("posters");
+            if (p.length() == 0) p = o.optString("poster");
+            a.put("poster", p);
+            a.put("pw", o.optInt("poster_width", 0));
+            a.put("ph", o.optInt("poster_height", 0));
+            String b = o.optString("backdrops");
+            if (b.length() == 0) b = p;
+            a.put("backdrop", b);
+        } catch (Throwable ignored) {
+        }
+        return a;
+    }
+
+    private void render(final ImageView bg, JSONObject item, JSONArray sea, JSONArray eps, String err, JSONObject art) {
         body.removeAllViews();
         if (err != null || item == null) {
             if (loadRetry < 1) {
@@ -373,8 +457,8 @@ public class DetailActivity extends Activity {
         int pinH = 296;
         boolean posterWide = false;
         try {
-            int pw = item.optInt("poster_width", 0);
-            int ph = item.optInt("poster_height", 0);
+            int pw = art == null ? 0 : art.optInt("pw", 0);
+            int ph = art == null ? 0 : art.optInt("ph", 0);
             if (pw > 0 && ph > 0) {
                 float pr = (float) pw / (float) ph;
                 if (pr <= 0.95f) {
@@ -400,13 +484,20 @@ public class DetailActivity extends Activity {
         row.addView(posterCol, plp);
         FrameLayout pf = new FrameLayout(this);
         pf.setBackground(Ui.round(Ui.PLACE, Ui.dp(this, 6)));
+        String artTitle = item.optString("tv_title").trim();
+        if (artTitle.length() == 0) artTitle = item.optString("title");
+        if (artTitle.length() == 0) artTitle = title0;
+        if (artTitle.length() > 0) {
+            TextView aph = Ui.text(this, artTitle.substring(0, 1), 48f, 0x66FFFFFF, true);
+            aph.setGravity(Gravity.CENTER);
+            pf.addView(aph, new FrameLayout.LayoutParams(-1, -1));
+        }
         ImageView pin = new ImageView(this);
         // 竖版海报用 FIT_CENTER：按原图比例完整缩放，不裁边；横图用 CENTER_CROP 填满
         pin.setScaleType(posterWide ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
         pf.addView(pin, new FrameLayout.LayoutParams(-1, -1));
         posterCol.addView(pf, new LinearLayout.LayoutParams(Ui.dp(this, pinW), Ui.dp(this, pinH)));
-        String pp = item.optString("posters");
-        if (pp.length() == 0) pp = item.optString("poster");
+        String pp = art == null ? "" : art.optString("poster");
         if (pp.length() > 0) ImageLoader.load(Api.imgUrl(pp, 400), pin, 400);
         String title = item.optString("tv_title").trim();
         if (title.length() == 0) title = item.optString("title");
@@ -606,9 +697,7 @@ public class DetailActivity extends Activity {
         fillEps(eps);
 
         // 背景图
-        String bgPath = item.optString("backdrops");
-        if (bgPath.length() == 0) bgPath = item.optString("posters");
-        if (bgPath.length() == 0) bgPath = item.optString("poster");
+        String bgPath = art == null ? "" : art.optString("backdrop");
         if (bgPath.length() > 0) {
             ImageLoader.load(Api.imgUrl(bgPath, 960), bg, 960);
         }

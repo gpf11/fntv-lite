@@ -228,7 +228,7 @@ public class SearchActivity extends Activity {
     // ---------- 索引 ----------
 
     private File indexFile() {
-        return new File(getCacheDir(), "search4.json");
+        return new File(getCacheDir(), "search5.json");
     }
 
     private void buildIndexOnce() {
@@ -440,12 +440,14 @@ public class SearchActivity extends Activity {
                                 if (o == null) continue;
                                 String ty = o.optString("type");
                                 if ("Person".equals(ty)) continue;
+                                // 分集结果是 16:9 剧照，塞进竖卡就是一张人脸；同剧的 TV 条目会单独返回
+                                if ("Episode".equals(ty)) continue;
                                 Item it = new Item();
                                 it.guid = o.optString("guid");
                                 it.title = o.optString("title").trim();
                                 it.poster = o.optString("poster");
                                 it.seriesGuid = o.optString("ancestor_guid");
-                                if (it.title.length() == 0 || it.poster.length() == 0) continue;
+                                if (it.title.length() == 0) continue;
                                 if (!seen.add(it.guid)) continue;
                                 hits.add(it);
                             }
@@ -486,7 +488,6 @@ public class SearchActivity extends Activity {
         }
         LinearLayout line = null;
         int perRow = 8;
-        fixCount = 0;   // 每次渲染重置，保证这一屏的前 12 张都会尝试换海报
         for (int i = 0; i < hits.size(); i++) {
             if (i % perRow == 0) {
                 line = new LinearLayout(this);
@@ -496,7 +497,6 @@ public class SearchActivity extends Activity {
             }
             line.addView(card(hits.get(i)));
         }
-        kickFix();
     }
 
     private void kickFix() {
@@ -564,18 +564,6 @@ public class SearchActivity extends Activity {
 
         if (it.poster != null && it.poster.length() > 0) {
             ImageLoader.load(Api.imgUrl(it.poster, 300), iv, 300);
-        }
-        // 索引里的封面是「分集剧照」（横图裁成竖卡只剩一张脸），或者是空的灰块 →
-        // 后台按标题精确搜一次剧集/电影海报换掉（限前 12 张，老电视堆小，不能整屏刷）
-        if (fixCount < 12) {
-            boolean dup = false;
-            for (int j = 0; j < fixJobs.size(); j++) {
-                if (it.title.equals(fixJobs.get(j)[1])) { dup = true; break; }
-            }
-            if (!dup) {
-                fixCount++;
-                fixJobs.add(new Object[]{iv, it.title});
-            }
         }
         card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
