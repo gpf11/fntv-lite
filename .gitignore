@@ -3,3 +3,5 @@ keystore/
 .tmp/
 *.log
 .ssh/
+
+.tmp_*

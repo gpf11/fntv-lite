@@ -257,7 +257,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         foot.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         foot.setGravity(Gravity.CENTER_VERTICAL);
         foot.setPadding(0, Ui.dp(this, 10), 0, 0);
-        TextView hint = Ui.text(this, "确定 播放/暂停    左/右 快退快进    上/下再按 选集按钮    菜单 音轨/字幕    返回 退出", 13f, Ui.TEXT3, false);
+        TextView hint = Ui.text(this, "确定 播放/暂停    左/右 快退快进    上/下 呼出选集    菜单 音轨/字幕    返回 收起/退出", 13f, Ui.TEXT3, false);
         hint.setPadding(0, 0, 0, 0);
         foot.addView(hint, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
         // 上一集 / 下一集：照官方底部控制条的文字 tab 风格（白字→聚焦白底黑字圆角）
@@ -917,13 +917,17 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private final Runnable hideTask = new Runnable() {
         @Override
         public void run() {
-            if (overlay == null) return;
-            overlay.setVisibility(View.GONE);
-            // 隐藏时把选集按钮的焦点一并收掉，避免焦点留在看不见的按钮上、下一次按确定误触发切集
-            if (prevBtn != null && prevBtn.isFocused()) prevBtn.clearFocus();
-            if (nextBtn != null && nextBtn.isFocused()) nextBtn.clearFocus();
+            hideOverlay();
         }
     };
+
+    /** 收起下方控制条并收掉选集按钮焦点（返回键与 5 秒自动隐藏共用）。 */
+    private void hideOverlay() {
+        ui.removeCallbacks(hideTask);
+        if (overlay != null) overlay.setVisibility(View.GONE);
+        if (prevBtn != null) prevBtn.clearFocus();
+        if (nextBtn != null) nextBtn.clearFocus();
+    }
 
     private void resolve() {
         final int gen = ++playGen;
@@ -1353,16 +1357,30 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             }
             return super.onKeyDown(code, e);
         }
-        // 焦点在「上一集/下一集」上时：方向键/确定键交还系统做焦点导航，返回只收回焦点不退出播放
+        // 焦点在「上一集/下一集」上时：左右始终是快退/快进（不能被按钮抢走）；上下在两个按钮间换焦点
         if ((prevBtn != null && prevBtn.isFocused()) || (nextBtn != null && nextBtn.isFocused())) {
             if (code == KeyEvent.KEYCODE_BACK) {
-                prevBtn.clearFocus();
-                nextBtn.clearFocus();
-                showOverlay();
+                hideOverlay();
                 return true;
             }
             if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
                 toggle();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                seek(-10);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                seek(10);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                focusNav(true);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusNav(false);
                 return true;
             }
             return super.onKeyDown(code, e);
@@ -1380,16 +1398,13 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 seek(10);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
-                seek(60);
+                // 上/下只呼出菜单并定位到对应选集按钮，按确定才切集（区别于直播页上下直接换台）
+                showOverlay();
+                focusNav(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                // 第一次按：退回 1 分钟并亮出控制条；控制条亮着时再按：焦点进「上一集/下一集」按钮
-                if (overlay != null && overlay.getVisibility() == View.VISIBLE && firstNavButton() != null) {
-                    ui.removeCallbacks(hideTask);
-                    firstNavButton().requestFocus();
-                    return true;
-                }
-                seek(-60);
+                showOverlay();
+                focusNav(false);
                 return true;
             case KeyEvent.KEYCODE_MEDIA_NEXT:
                 nextEpisode();
@@ -1398,6 +1413,10 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
                 prevEpisode();
                 return true;
             case KeyEvent.KEYCODE_BACK:
+                if (overlay != null && overlay.getVisibility() == View.VISIBLE) {
+                    hideOverlay();   // 控制条显示时返回键先收起它，再按一次才退出播放
+                    return true;
+                }
                 finish();   // onPause 里统一 report，避免一次退出上报两次
                 return true;
             default:
@@ -1431,9 +1450,23 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         b.setOnKeyListener(new View.OnKeyListener() {
             @Override
             public boolean onKey(View v, int code, KeyEvent event) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_UP) {
-                    v.clearFocus();
-                    return true;
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        seek(-10);
+                        return true;
+                    }
+                    if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        seek(10);
+                        return true;
+                    }
+                    if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                        focusNav(true);
+                        return true;
+                    }
+                    if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        focusNav(false);
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -1451,6 +1484,17 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         if (prevBtn != null && prevBtn.getVisibility() == View.VISIBLE && prevBtn.isFocusable()) return prevBtn;
         if (nextBtn != null && nextBtn.getVisibility() == View.VISIBLE && nextBtn.isFocusable()) return nextBtn;
         return null;
+    }
+
+    /** 呼出菜单后把焦点落到对应选集按钮：up=true → 上一集，false → 下一集；不可用就只亮控制条。 */
+    private void focusNav(boolean up) {
+        TextView b = up ? prevBtn : nextBtn;
+        if (b != null && b.getVisibility() == View.VISIBLE && b.isFocusable()) {
+            ui.removeCallbacks(hideTask);
+            b.requestFocus();
+        } else {
+            showOverlay();
+        }
     }
 
     /** 控制条按钮可用性：单集/电影隐藏；第一集上一集置灰；本季最后一集下一集仍可点（走 playNext 跨季）。 */

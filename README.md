@@ -83,8 +83,8 @@ FnTV Lite 是飞牛影视（fnOS）的第三方电视客户端，面向 Android 
 
 ## 下载安装
 
-1. 下载 [`fntv-lite-1.0.3.apk`](https://github.com/gpf11/fntv-lite/releases/download/v1.0.3/fntv-lite-1.0.3.apk)（[Releases](https://github.com/gpf11/fntv-lite/releases/latest) 页 / 仓库 [`apk/`](apk/fntv-lite-1.0.3.apk) 目录均有）
-2. 通过 U 盘 / 电视文件管理安装，或执行 `adb install fntv-lite-1.0.3.apk`
+1. 下载 [`fntv-lite-1.0.4.apk`](https://github.com/gpf11/fntv-lite/releases/download/v1.0.4/fntv-lite-1.0.4.apk)（[Releases](https://github.com/gpf11/fntv-lite/releases/latest) 页 / 仓库 [`apk/`](apk/fntv-lite-1.0.4.apk) 目录均有）
+2. 通过 U 盘 / 电视文件管理安装，或执行 `adb install fntv-lite-1.0.4.apk`
 3. 在电视桌面打开「飞牛TV Lite」
 
 > [!IMPORTANT]
