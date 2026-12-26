@@ -26,6 +26,9 @@ public class ImageLoader {
     // 表现就是「图片变成灰块且永远不恢复」。
     private static final ThreadPoolExecutor POOL = new ThreadPoolExecutor(
             2, 2, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
+    /** 失败重试计数（低内存瞬时跳过时延迟再试，最多 3 次）。 */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> RETRY =
+            new java.util.concurrent.ConcurrentHashMap<String, Integer>();
 
     public static void init(Context c) {
         // 目录名带版本：换格式（webp -> 优先 jpeg）后旧缓存不能复用，否则还是解不出
@@ -80,7 +83,25 @@ public class ImageLoader {
             public void run() {
                 if (!url.equals(iv.getTag())) return;
                 final Bitmap bmp = fetch(url, w);
-                if (bmp == null) return;
+                if (bmp == null) {
+                    // 首页刷新重建视图时旧视图还没被回收，瞬时堆紧张会把整屏图片 skip 掉，
+                    // GC 之后内存其实够用——延迟重试几次，别让海报一直空着。
+                    Integer n = RETRY.get(url);
+                    int c = n == null ? 1 : n + 1;
+                    if (c <= 3) {
+                        RETRY.put(url, c);
+                        MAIN.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (url.equals(iv.getTag())) load(url, iv, w, radiusDp);
+                            }
+                        }, 1500L);
+                    } else {
+                        RETRY.remove(url);
+                    }
+                    return;
+                }
+                RETRY.remove(url);
                 MAIN.post(new Runnable() {
                     @Override
                     public void run() {
@@ -111,6 +132,7 @@ public class ImageLoader {
         if (hit != null) return hit;
         if (lowMem()) {
             clearMem();
+            System.gc();
             if (lowMem()) {
                 android.util.Log.w("fntv", "img skip lowmem");
                 return null;
