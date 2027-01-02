@@ -2,6 +2,7 @@ package com.fntv.lite;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -44,6 +45,8 @@ public class SearchActivity extends Activity {
     private Runnable pending;
     // 从媒体库页面进来时限定只搜这个库
     private String libGuid, libName;
+    // 结果网格：列数按屏宽自适应，保证一行不出屏
+    private int gridCols, gridW, gridH, gridGap;
 
     static class Item {
         String guid, title, poster, init, seriesGuid, libGuid;
@@ -64,6 +67,11 @@ public class SearchActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
         root.setPadding(Ui.dp(this, 32), Ui.dp(this, 20), Ui.dp(this, 32), Ui.dp(this, 16));
+        int gridAvail = getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 32) * 2;
+        gridGap = Ui.dp(this, 12);
+        gridCols = Math.max(1, (gridAvail + gridGap) / (Ui.dp(this, 132) + gridGap));
+        gridW = (gridAvail - gridGap * (gridCols - 1)) / gridCols;
+        gridH = Math.round(gridW * 198f / 132f);
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -487,7 +495,7 @@ public class SearchActivity extends Activity {
             return;
         }
         LinearLayout line = null;
-        int perRow = 8;
+        int perRow = gridCols;
         for (int i = 0; i < hits.size(); i++) {
             if (i % perRow == 0) {
                 line = new LinearLayout(this);
@@ -495,7 +503,12 @@ public class SearchActivity extends Activity {
                 line.setPadding(0, 0, 0, Ui.dp(this, 12));
                 resultBox.addView(line);
             }
-            line.addView(card(hits.get(i)));
+            View c = card(hits.get(i));
+            if (i % perRow == perRow - 1 || i == hits.size() - 1) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) c.getLayoutParams();
+                lp.rightMargin = 0;
+            }
+            line.addView(c);
         }
     }
 
@@ -536,13 +549,16 @@ public class SearchActivity extends Activity {
     }
 
     private View card(final Item it) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout card = new FrameLayout(this);
         card.setFocusable(true);
         card.setClickable(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 132), Ui.dp(this, 198 + 30));
-        lp.rightMargin = Ui.dp(this, 12);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(gridW, gridH + Ui.dp(this, 30));
+        lp.rightMargin = gridGap;
         card.setLayoutParams(lp);
+
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        card.addView(inner, new FrameLayout.LayoutParams(-1, -1));
 
         FrameLayout frame = new FrameLayout(this);
         frame.setBackground(Ui.round(Ui.PLACE, Ui.dp(this, 6)));
@@ -557,10 +573,10 @@ public class SearchActivity extends Activity {
                 frame.addView(ph, new FrameLayout.LayoutParams(-1, -1));
             }
         }
-        card.addView(frame, new LinearLayout.LayoutParams(Ui.dp(this, 132), Ui.dp(this, 198)));
+        inner.addView(frame, new LinearLayout.LayoutParams(gridW, gridH));
         TextView t = Ui.text(this, it.title, 13f, Ui.TEXT2, false);
         t.setPadding(0, Ui.dp(this, 6), 0, 0);
-        card.addView(t);
+        inner.addView(t);
 
         if (it.poster != null && it.poster.length() > 0) {
             ImageLoader.load(Api.imgUrl(it.poster, 300), iv, 300);
@@ -568,8 +584,19 @@ public class SearchActivity extends Activity {
         card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean has) {
-                v.setBackground(Ui.round(has ? Ui.CARD2 : 0x00000000, Ui.dp(SearchActivity.this, 8),
-                        has ? Ui.dp(SearchActivity.this, 2) : 0, 0xFF2F7BFF));
+                // 画在 foreground 上，海报子视图盖不住，整张卡（海报+片名）都能框住
+                ((FrameLayout) v).setForeground(has
+                        ? Ui.round(0x222F7BFF, Ui.dp(SearchActivity.this, 8), Ui.dp(SearchActivity.this, 2), 0xFF2F7BFF)
+                        : null);
+                if (has) {
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            v.requestRectangleOnScreen(
+                                    new Rect(0, 0, v.getWidth(), v.getHeight()), true);
+                        }
+                    });
+                }
             }
         });
         card.setOnClickListener(new View.OnClickListener() {
